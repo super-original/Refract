@@ -12,8 +12,7 @@ set(Launcher_CommonName "Refract")
 set(Launcher_DisplayName "Refract")
 set(Launcher_AppID "com.superoriginal.Refract")
 set(Launcher_Domain "superoriginal.com")
-# Refract has no public repository yet, so this is the project it is based on
-set(Launcher_Git "https://github.com/PrismLauncher/PrismLauncher")
+set(Launcher_Git "https://github.com/super-original/Refract")
 
 set(Launcher_Name "${Launcher_CommonName}" PARENT_SCOPE)
 set(Launcher_DisplayName "${Launcher_DisplayName}" PARENT_SCOPE)

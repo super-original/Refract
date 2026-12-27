@@ -15,7 +15,9 @@
 Refract manages separate Minecraft installations, each with its own mods, worlds and settings. It keeps Prism Launcher's features and puts them in a window built from real macOS controls.
 
 > [!NOTE]
-> Refract is a fork. It is **not** Prism Launcher, and it isn't affiliated with or endorsed by the [Prism Launcher project](https://prismlauncher.org). Please don't report Refract's problems to them.
+> Refract is no longer maintained. There won't be updates or fixes, but you're welcome to fork it.
+>
+> It is a fork itself. It is **not** Prism Launcher, and it isn't affiliated with or endorsed by the [Prism Launcher project](https://prismlauncher.org). Please don't report Refract's problems to them.
 
 ## What's different
 
@@ -36,9 +38,19 @@ Refract manages separate Minecraft installations, each with its own mods, worlds
   </tr>
 </table>
 
+## Installing
+
+You need a Mac with Apple silicon and macOS 27.
+
+1. Download the disk image from [Releases](https://github.com/super-original/Refract/releases/latest), open it, and drag Refract to Applications.
+2. Open Refract. macOS will block it, because it isn't notarized by Apple.
+3. Go to System Settings > Privacy & Security, scroll down, and click **Open Anyway**.
+
+Refract doesn't update itself. The update button opens Prism Launcher's releases, so you can see what's new there.
+
 ## Building
 
-There are no downloads yet. You need a Mac with Apple silicon, macOS 27, Xcode 27 and [Homebrew](https://brew.sh).
+You also need Xcode 27 and [Homebrew](https://brew.sh).
 
 ```sh
 brew install cmake ninja extra-cmake-modules openjdk@17 qtbase qtsvg qtimageformats qtnetworkauth cmark libarchive qrencode tomlplusplus
@@ -51,11 +63,10 @@ The first build takes several minutes. To run the tests, use `ctest --test-dir b
 
 The icon is made in Icon Composer. After changing `program_info/Refract.icon`, run `program_info/genicons.sh` (needs `imagemagick`) to update the other icon files.
 
-## Before you share a build
+## If you fork it
 
 - `CMakeLists.txt` still contains Prism Launcher's API keys for Microsoft sign-in, CurseForge and Imgur. Prism Launcher asks forks to use their own keys or remove them. Without them, the features that need them stop working.
-- The app is signed for local use only. Other Macs will block it unless you sign and notarize it.
-- Refract doesn't update itself. The update button opens Prism Launcher's releases, so you can see what's new there.
+- The build script doesn't sign the app with a developer identity, so other Macs will block it until you sign and notarize it.
 
 ## Credits and license
 
