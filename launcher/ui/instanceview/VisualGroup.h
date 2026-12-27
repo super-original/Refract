@@ -77,6 +77,9 @@ struct VisualGroup {
 
     /// height of the group header, in pixels
     static int headerHeight();
+#ifdef Q_OS_MACOS
+    static QFont headerFont();
+#endif
 
     /// height of the group content, in pixels
     int contentHeight() const;

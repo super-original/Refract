@@ -58,6 +58,9 @@ class MinecraftLauncher;
 class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
+#ifdef Q_OS_MACOS
+class GlassHome;
+#endif
 class InstanceTask;
 
 namespace Ui {
@@ -263,6 +266,15 @@ class MainWindow : public QMainWindow {
 
     MinecraftInstance* m_selectedInstance = nullptr;
     QString m_currentInstIcon;
+
+#ifdef Q_OS_MACOS
+    void createGlass();
+    void updateGlassInstance();
+    void updateGlassAccount();
+
+    GlassHome* m_glass = nullptr;
+    QMenu* m_moreMenu = nullptr;
+#endif
 
     // managed by the application object
     Task* m_versionLoadTask = nullptr;

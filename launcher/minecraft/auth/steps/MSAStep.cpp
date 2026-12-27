@@ -65,6 +65,9 @@ bool isSchemeHandlerRegistered()
 
     const QString registeredRunCommand = settings.value("shell/open/command/.").toString().replace("\\", "/");
     return registeredRunCommand.contains(QCoreApplication::applicationFilePath());
+#elif defined(Q_OS_MACOS)
+    // the Microsoft client ID is Prism Launcher's and doesn't accept refract://, only prismlauncher:// and local addresses
+    return false;
 #endif
     return true;
 }
@@ -118,7 +121,10 @@ MSAStep::MSAStep(AccountData* data, bool silent) : AuthStep(data), m_silent(sile
 
     {
         auto replyHandler = new LoggingOAuthHttpServerReplyHandler(this);
-        replyHandler->setCallbackText(QString(R"XXX(
+        if (BuildConfig.LOGIN_CALLBACK_URL.isEmpty())
+            replyHandler->setCallbackText(tr("You're signed in. You can close this page and go back to %1.").arg(BuildConfig.LAUNCHER_DISPLAYNAME));
+        else
+            replyHandler->setCallbackText(QString(R"XXX(
     <noscript>
       <meta http-equiv="Refresh" content="0; URL=%1" />
     </noscript>

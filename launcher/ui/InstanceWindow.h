@@ -95,4 +95,11 @@ class InstanceWindow : public QMainWindow, public BasePageContainer {
     QToolButton* m_launchButton = nullptr;
     QPushButton* m_restartButton = nullptr;
     QPushButton* m_killButton = nullptr;
+#ifdef Q_OS_MACOS
+    void createToolbar();
+
+    QAction* m_launchAction = nullptr;
+    QAction* m_restartAction = nullptr;
+    QAction* m_killAction = nullptr;
+#endif
 };

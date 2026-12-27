@@ -114,6 +114,9 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     m_container->useSidebarStyle(false);
     m_container->setSizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Expanding);
     m_container->layout()->setContentsMargins(0, 0, 0, 0);
+#ifdef Q_OS_MACOS
+    m_container->setFixedTitle(dialogTitle());
+#endif
     ui->verticalLayout->insertWidget(2, m_container);
 
     m_copyTemplateDirCheckbox = new QCheckBox(this);
@@ -196,9 +199,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 
     updateDialogState();
 
-    if (APPLICATION->settings()->get("NewInstanceGeometry").isValid()) {
-        restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("NewInstanceGeometry").toString().toUtf8()));
-    } else {
+    if (!restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("NewInstanceGeometry").toString().toUtf8()))) {
         auto* screen = parent->screen();
         auto geometry = screen->availableSize();
         resize(width(), qMin(geometry.height() - 50, 710));

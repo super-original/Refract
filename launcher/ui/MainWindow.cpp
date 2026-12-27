@@ -136,6 +136,11 @@
 
 #include "MMCTime.h"
 
+#ifdef Q_OS_MACOS
+#include "ui/macos/GlassShell.h"
+#include "ui/macos/SkinPortrait.h"
+#endif
+
 namespace {
 QString profileInUseFilter(const QString& profile, bool used)
 {
@@ -244,7 +249,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionDISCORD->setVisible(!BuildConfig.DISCORD_URL.isEmpty());
         ui->actionREDDIT->setVisible(!BuildConfig.SUBREDDIT_URL.isEmpty());
 
-        ui->actionCheckUpdate->setVisible(APPLICATION->updaterEnabled());
+        // without an updater of its own, the update button shows what's new in Prism Launcher
+        if (!APPLICATION->updaterEnabled()) {
+            ui->actionCheckUpdate->setText(tr("Prism Launcher Releases"));
+            ui->actionCheckUpdate->setToolTip(tr("Open the releases of Prism Launcher, which %1 is based on.").arg(BuildConfig.LAUNCHER_DISPLAYNAME));
+            connect(ui->actionCheckUpdate, &QAction::triggered, this,
+                    [] { DesktopServices::openUrl(QUrl("https://github.com/PrismLauncher/PrismLauncher/releases")); });
+        }
 
 #ifndef Q_OS_MACOS
         ui->actionAddToPATH->setVisible(false);
@@ -269,14 +280,13 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     // add the toolbar toggles to the view menu
+#ifndef Q_OS_MACOS
     ui->viewMenu->addAction(ui->instanceToolBar->toggleViewAction());
     ui->viewMenu->addAction(ui->newsToolBar->toggleViewAction());
+#endif
 
     updateThemeMenu();
     updateMainToolBar();
-    // OSX magic.
-    setUnifiedTitleAndToolBarOnMac(true);
-
     // Global shortcuts
     {
         // you can't set QKeySequence::StandardKey shortcuts in qt designer >:(
@@ -367,6 +377,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(ui->actionLockToolbars, &QAction::toggled, this, &MainWindow::lockToolbars);
         lockToolbars(toolbarsLocked);
     }
+#ifdef Q_OS_MACOS
+    createGlass();
+#endif
     // start instance when double-clicked
     connect(view, &InstanceView::activated, this, &MainWindow::instanceActivated);
 
@@ -500,8 +513,15 @@ QMenu* MainWindow::createPopupMenu()
 }
 void MainWindow::setStatusBarVisibility(bool state)
 {
+#ifdef Q_OS_MACOS
+    // The inspector shows this information instead.
+    statusBar()->hide();
+    APPLICATION->settings()->set("StatusBarVisible", state);
+    updateGlassInstance();
+#else
     statusBar()->setVisible(state);
     APPLICATION->settings()->set("StatusBarVisible", state);
+#endif
 }
 void MainWindow::lockToolbars(bool state)
 {
@@ -608,6 +628,11 @@ void MainWindow::updateMainToolBar()
 {
     ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
     ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
+#ifdef Q_OS_MACOS
+    for (auto* toolBar : { static_cast<QToolBar*>(ui->mainToolBar), static_cast<QToolBar*>(ui->instanceToolBar), ui->newsToolBar }) {
+        toolBar->hide();
+    }
+#endif
 }
 
 void MainWindow::updateLaunchButton()
@@ -776,12 +801,18 @@ void MainWindow::defaultAccountChanged()
         } else {
             ui->actionAccountsButton->setIcon(face);
         }
+#ifdef Q_OS_MACOS
+        updateGlassAccount();
+#endif
         return;
     }
 
     // Set the icon to the "no account" icon.
     ui->actionAccountsButton->setIcon(QIcon::fromTheme("noaccount"));
     ui->actionAccountsButton->setText(tr("Accounts"));
+#ifdef Q_OS_MACOS
+    updateGlassAccount();
+#endif
 }
 
 bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
@@ -963,7 +994,7 @@ void MainWindow::processURLs(QList<QUrl> urls)
                 } else {
                     CustomMessageBox::selectable(
                         this, tr("Error"),
-                        tr("Unsupported Modrinth link.\n\nPrism Launcher currently only supports modpack links such as "
+                        tr("Unsupported Modrinth link.\n\nRefract currently only supports modpack links such as "
                            "modrinth://modpack/fabulously-optimized."),
                         QMessageBox::Critical)
                         ->show();
@@ -1232,6 +1263,9 @@ void MainWindow::on_actionChangeInstIcon_triggered()
         auto icon = APPLICATION->icons()->getIcon(dlg.selectedIconKey);
         ui->actionChangeInstIcon->setIcon(icon);
         m_changeIconButton->setIcon(icon);
+#ifdef Q_OS_MACOS
+        updateGlassInstance();
+#endif
     }
 }
 
@@ -1248,6 +1282,9 @@ void MainWindow::updateInstanceToolIcon(QString new_icon)
     auto icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
     ui->actionChangeInstIcon->setIcon(icon);
     m_changeIconButton->setIcon(icon);
+#ifdef Q_OS_MACOS
+    updateGlassInstance();
+#endif
 }
 
 void MainWindow::setSelectedInstanceById(const QString& id)
@@ -1860,7 +1897,141 @@ void MainWindow::updateStatusCenter()
             tr("Total playtime: %1")
                 .arg(Time::prettifyDuration(timePlayed, APPLICATION->settings()->get("ShowGameTimeWithoutDays").toBool())));
     }
+#ifdef Q_OS_MACOS
+    updateGlassInstance();
+#endif
 }
+
+#ifdef Q_OS_MACOS
+void MainWindow::createGlass()
+{
+    for (auto* toolBar : { static_cast<QToolBar*>(ui->mainToolBar), static_cast<QToolBar*>(ui->instanceToolBar), ui->newsToolBar }) {
+        toolBar->hide();
+        toolBar->toggleViewAction()->setVisible(false);
+    }
+    ui->actionLockToolbars->setVisible(false);
+    ui->actionToggleStatusBar->setText(tr("Instance Details"));
+    setMinimumSize(560, 600);
+
+    m_glass = new GlassHome(this);
+
+    // toolbar
+    auto* foldersMenu = new QMenu(this);
+    foldersMenu->addActions(ui->foldersMenu->actions());
+    m_glass->bindMenu("folders", [foldersMenu] { return foldersMenu; });
+    m_glass->bindMenu("help", [this] { return ui->actionHelpButton->menu(); });
+    m_glass->bind("news", ui->actionMoreNews);
+    m_glass->bind("folders", ui->actionFoldersButton);
+    m_glass->bind("help", ui->actionHelpButton);
+    m_glass->bind("settings", ui->actionSettings);
+    m_glass->bind("update", ui->actionCheckUpdate);
+    m_glass->bind("cat", ui->actionCAT);
+    m_glass->bind("add", ui->actionAddInstance);
+
+    // inspector
+    auto* moreAction = new QAction(tr("More"), this);
+    m_moreMenu = new QMenu(this);
+    m_moreMenu->addAction(ui->actionLaunchInstance);
+    m_moreMenu->addSeparator();
+    m_moreMenu->addAction(ui->actionRenameInstance);
+    m_moreMenu->addAction(ui->actionChangeInstIcon);
+    m_moreMenu->addAction(ui->actionChangeInstGroup);
+    m_moreMenu->addSeparator();
+    m_moreMenu->addAction(ui->actionViewSelectedInstFolder);
+    m_glass->bind("more", moreAction);
+    m_glass->bindMenu("more", [this] { return m_moreMenu; });
+    m_glass->bind("icon", ui->actionChangeInstIcon);
+    m_glass->bind("rename", ui->actionRenameInstance);
+    m_glass->bind("launch", ui->actionLaunchInstance);
+    m_glass->bindMenu("launch", [this] { return ui->actionLaunchInstance->menu(); });
+    m_glass->bind("kill", ui->actionKillInstance);
+    m_glass->bind("edit", ui->actionEditInstance);
+    m_glass->bind("folder", ui->actionViewSelectedInstFolder);
+    m_glass->bindMenu("folder", [this] { return ui->actionViewSelectedInstFolder->menu(); });
+    m_glass->bind("export", ui->actionExportInstance);
+    m_glass->bindMenu("export", [this] { return ui->actionExportInstance->menu(); });
+    m_glass->bind("duplicate", ui->actionCopyInstance, tr("Duplicate"));
+    m_glass->bind("shortcut", ui->actionCreateInstanceShortcut, tr("Create shortcut"));
+    m_glass->bind("delete", ui->actionDeleteInstance);
+
+    m_glass->bind("accounts", ui->actionAccountsButton);
+    m_glass->bindMenu("accounts", [this] { return ui->actionAccountsButton->menu(); });
+
+    auto* inspectorAction = new QAction(tr("Inspector"), this);
+    inspectorAction->setObjectName("actionInspector");
+    inspectorAction->setCheckable(true);
+    inspectorAction->setShortcut(QKeySequence(tr("Ctrl+Alt+I")));
+    inspectorAction->setChecked(APPLICATION->settings()->get("InspectorVisible").toBool());
+    m_glass->setPaneVisible(inspectorAction->isChecked());
+    connect(inspectorAction, &QAction::toggled, this, [this](bool visible) {
+        APPLICATION->settings()->set("InspectorVisible", visible);
+        m_glass->setPaneVisible(visible);
+    });
+    ui->viewMenu->addAction(inspectorAction);
+
+    updateGlassInstance();
+}
+
+void MainWindow::updateGlassInstance()
+{
+    if (!m_glass) {
+        return;
+    }
+
+    auto* settings = APPLICATION->settings();
+    const bool withoutDays = settings->get("ShowGameTimeWithoutDays").toBool();
+    QStringList details;
+    if (settings->get("StatusBarVisible").toBool()) {
+        if (m_selectedInstance) {
+            details << (m_selectedInstance->hasVersionBroken()
+                            ? tr("Broken instance")
+                            : tr("Minecraft %1").arg(m_selectedInstance->getPackProfile()->getComponentVersion("net.minecraft")));
+            if (settings->get("ShowGameTime").toBool()) {
+                if (m_selectedInstance->lastTimePlayed() > 0 && m_selectedInstance->lastLaunch() > 0) {
+                    const auto lastLaunch = QDateTime::fromMSecsSinceEpoch(m_selectedInstance->lastLaunch());
+                    details << tr("Last played: %1")
+                                   .arg(QLocale().toString(lastLaunch.date(), QLocale::ShortFormat) + ' ' +
+                                        QLocale::system().toString(lastLaunch.time(), QLocale::ShortFormat));
+                    details << tr("for %1").arg(Time::prettifyDuration(m_selectedInstance->lastTimePlayed(), withoutDays));
+                }
+                if (m_selectedInstance->totalTimePlayed() > 0) {
+                    details << tr("Total played: %1").arg(Time::prettifyDuration(m_selectedInstance->totalTimePlayed(), withoutDays));
+                }
+            }
+        }
+        const auto total = APPLICATION->instances()->getTotalPlayTime();
+        if (settings->get("ShowGlobalGameTime").toBool() && total > 0) {
+            details << tr("Total playtime: %1").arg(Time::prettifyDuration(total, withoutDays));
+        }
+    }
+    m_glass->setDetails(details);
+
+    const QString iconKey = m_currentInstIcon.isEmpty() ? "default" : m_currentInstIcon;
+    const auto* iconInfo = APPLICATION->icons()->icon(iconKey);
+    auto icon = APPLICATION->icons()->getIcon(iconKey).pixmap(192, 192).toImage();
+    if (!iconInfo || iconInfo->isBuiltIn()) {
+        // The built-in icons have a transparent margin, other images don't.
+        const int margin = icon.width() / 12;
+        icon = icon.copy(icon.rect().adjusted(margin, margin, -margin, -margin));
+    }
+    m_glass->setInstance(m_selectedInstance ? m_selectedInstance->name() : tr("No Instance Selected"), icon,
+                         m_selectedInstance != nullptr, m_selectedInstance && m_selectedInstance->isRunning());
+}
+
+void MainWindow::updateGlassAccount()
+{
+    if (!m_glass) {
+        return;
+    }
+    QImage portrait;
+    if (auto account = APPLICATION->accounts()->defaultAccount()) {
+        const auto& skin = account->accountData()->minecraftProfile.skin;
+        portrait = SkinPortrait::render(skin.data, skin.variant.compare("SLIM", Qt::CaseInsensitive) == 0, 69 * 4);
+    }
+    m_glass->setAccount(ui->actionAccountsButton->text(), portrait);
+}
+#endif
+
 // "Instance actions" are actions that require an instance to be selected (i.e. "new instance" is not here)
 // Actions that also require other conditions (e.g. a running instance) won't be changed.
 void MainWindow::setInstanceActionsEnabled(bool enabled)

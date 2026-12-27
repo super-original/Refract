@@ -17,6 +17,7 @@
  */
 
 #include "ThemeManager.h"
+#include "ui/macos/GlassShell.h"
 
 #include <AppKit/AppKit.h>
 
@@ -34,6 +35,10 @@ void ThemeManager::setTitlebarColorOnMac(WId windowId, const QColor& color)
         return;
     }
     window.titlebarAppearsTransparent = YES;
+    window.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
+    if (MacGlass::ownsBackground(window)) {
+        return;
+    }
     window.backgroundColor = [NSColor colorWithRed:color.redF() green:color.greenF() blue:color.blueF() alpha:color.alphaF()];
 
 }

@@ -58,6 +58,10 @@
 #include "Application.h"
 #include "DesktopServices.h"
 
+#ifdef Q_OS_MACOS
+#include "ui/macos/GlassShell.h"
+#endif
+
 class PageEntryFilterModel : public QSortFilterProxyModel {
    public:
     explicit PageEntryFilterModel(QObject* parent = nullptr) : QSortFilterProxyModel(parent) {}
@@ -104,9 +108,66 @@ PageContainer::PageContainer(BasePageProvider* pageProvider, QString defaultId, 
     m_pageList->setModel(m_proxyModel);
     connect(m_pageList->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &PageContainer::currentChanged);
     m_pageStack->setStackingMode(QStackedLayout::StackOne);
+#ifdef Q_OS_MACOS
+    createGlass();
+#endif
     m_pageList->setFocus();
     selectPage(std::move(defaultId));
 }
+
+void PageContainer::hidePageList()
+{
+    m_pageList->hide();
+#ifdef Q_OS_MACOS
+    m_glass->setPaneVisible(false);
+#endif
+}
+
+#ifdef Q_OS_MACOS
+void PageContainer::createGlass()
+{
+    m_pageList->hide();
+    m_header->hide();
+
+    m_glass = new GlassSidebar(window());
+    connect(m_glass, &GlassSidebar::rowSelected, this, [this](int row) { m_pageList->setCurrentIndex(m_proxyModel->index(row, 0)); });
+    connect(m_pageList->selectionModel(), &QItemSelectionModel::currentRowChanged, m_glass,
+            [this](const QModelIndex& current) { m_glass->selectRow(current.row()); });
+    connect(m_proxyModel, &QAbstractItemModel::layoutChanged, this, &PageContainer::updateGlassPages);
+    connect(m_proxyModel, &QAbstractItemModel::modelReset, this, &PageContainer::updateGlassPages);
+    connect(m_proxyModel, &QAbstractItemModel::rowsInserted, this, &PageContainer::updateGlassPages);
+    connect(m_proxyModel, &QAbstractItemModel::rowsRemoved, this, &PageContainer::updateGlassPages);
+    updateGlassPages();
+}
+
+void PageContainer::updateGlassPages()
+{
+    QList<GlassSidebar::Page> pages;
+    for (int row = 0; row < m_proxyModel->rowCount(); row++) {
+        const auto* page = m_model->pages().at(m_proxyModel->mapToSource(m_proxyModel->index(row, 0)).row());
+        pages.append({ page->displayName(), page->icon(), row });
+    }
+    m_glass->setPages(pages);
+    m_glass->selectRow(m_pageList->currentIndex().row());
+}
+
+void PageContainer::setSubtitle(const QString& subtitle)
+{
+    m_subtitle = subtitle;
+    updateGlassTitle();
+}
+
+void PageContainer::setFixedTitle(const QString& title)
+{
+    m_fixedTitle = title;
+    updateGlassTitle();
+}
+
+void PageContainer::updateGlassTitle()
+{
+    m_glass->setTitle(m_fixedTitle.isEmpty() ? m_header->text() : m_fixedTitle, m_subtitle);
+}
+#endif
 
 bool PageContainer::selectPage(QString pageId)
 {
@@ -168,19 +229,32 @@ void PageContainer::createUI()
     }
     m_header->setFont(headerLabelFont);
 
+#ifdef Q_OS_MACOS
+    // The title bar names the page
+    m_header->setParent(this);
+    m_header->hide();
+#else
     auto* headerHLayout = new QHBoxLayout;
     headerHLayout->addWidget(m_header);
     headerHLayout->setContentsMargins(0, 6, 0, 0);
+#endif
 
     m_pageStack->setContentsMargins(0, 0, 0, 0);
     m_pageStack->addWidget(new QWidget(this));
 
     m_layout = new QGridLayout;
+#ifndef Q_OS_MACOS
     m_layout->addLayout(headerHLayout, 0, 1, 1, 1);
+#endif
     m_layout->addWidget(m_pageList, 0, 0, 3, 1);
     m_layout->addLayout(m_pageStack, 1, 1, 1, 1);
     m_layout->setColumnStretch(1, 4);
+#ifdef Q_OS_MACOS
+    m_layout->setContentsMargins(20, 4, 20, 20);
+    m_layout->setVerticalSpacing(16);
+#else
     m_layout->setContentsMargins(0, 0, 0, 0);
+#endif
     setLayout(m_layout);
 }
 
@@ -193,6 +267,11 @@ void PageContainer::retranslate()
     for (auto* page : m_model->pages()) {
         page->retranslate();
     }
+
+#ifdef Q_OS_MACOS
+    updateGlassPages();
+    updateGlassTitle();
+#endif
 }
 
 void PageContainer::addButtons(QWidget* buttons)
@@ -231,6 +310,9 @@ void PageContainer::showPage(int row)
         m_pageStack->setCurrentIndex(0);
         m_header->setText(QString());
     }
+#ifdef Q_OS_MACOS
+    updateGlassTitle();
+#endif
 }
 
 void PageContainer::help()

@@ -585,8 +585,13 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
     {
         auto migrated = handleDataMigration(
-            dataPath, FS::PathCombine(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), "../../PolyMC"), "PolyMC",
-            "polymc.cfg");
+            dataPath, FS::PathCombine(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), "../../PrismLauncher"),
+            "PrismLauncher", "prismlauncher.cfg");
+        if (!migrated) {
+            migrated = handleDataMigration(
+                dataPath, FS::PathCombine(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), "../../PolyMC"), "PolyMC",
+                "polymc.cfg");
+        }
         if (!migrated) {
             handleDataMigration(dataPath,
                                 FS::PathCombine(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation), "../../multimc"),
@@ -641,8 +646,8 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
     // Initialize application settings
     {
-        // Provide a fallback for migration from PolyMC
-        m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "polymc.cfg", "multimc.cfg" }, this));
+        // Provide a fallback for migration from Prism Launcher and PolyMC
+        m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "prismlauncher.cfg", "polymc.cfg", "multimc.cfg" }, this));
 
         // Theming
         m_settings->registerSetting("IconTheme", QString());
@@ -814,6 +819,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings->registerSetting("CatFit", "fit");
 
         m_settings->registerSetting("StatusBarVisible", true);
+#ifdef Q_OS_MACOS
+        m_settings->registerSetting("InspectorVisible", true);
+#endif
 
         m_settings->registerSetting("ToolbarsLocked", false);
 
@@ -1273,14 +1281,18 @@ bool Application::createSetupWizard()
                 defaultIconTheme = darkMode ? "flat_white" : "flat";
             }
 
+#ifdef Q_OS_MACOS
+            defaultIconTheme = "liquid_glass";
+#endif
             settings()->set("IconTheme", defaultIconTheme);
         }
         if (!validWidgets) {
 #if defined(Q_OS_LINUX)
             const QString style = "system";
+#elif defined(Q_OS_MACOS)
+            const QString style = "liquid_glass";
 #else
             const QString style = darkMode ? QStringLiteral("dark") : QStringLiteral("bright");
-
 #endif
 
             settings()->set("ApplicationTheme", style);

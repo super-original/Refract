@@ -71,6 +71,10 @@ enum InstSortMode {
 LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::LauncherPage)
 {
     ui->setupUi(this);
+#ifdef Q_OS_MACOS
+    // The native toolbar and menu bar are always there
+    ui->preferMenuBarCheckBox->hide();
+#endif
 
     ui->sortingModeGroup->setId(ui->sortByNameBtn, Sort_Name);
     ui->sortingModeGroup->setId(ui->sortLastLaunchedBtn, Sort_LastLaunch);

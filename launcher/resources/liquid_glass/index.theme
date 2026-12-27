@@ -1,0 +1,11 @@
+[Icon Theme]
+Name=Liquid Glass
+Comment=Line icons based on Lucide (ISC), with hexagonal launcher glyphs
+Inherits=multimc
+Directories=scalable
+
+[scalable]
+Size=48
+Type=Scalable
+MinSize=16
+MaxSize=256

@@ -45,6 +45,10 @@
 #include <QTextEdit>
 #include "BaseInstance.h"
 #include "InstanceList.h"
+#ifdef Q_OS_MACOS
+#include "Application.h"
+#include "icons/IconList.h"
+#endif
 
 // Origin: Qt
 static void viewItemTextLayout(QTextLayout& textLayout, int lineWidth, qreal& height, qreal& widthUsed)
@@ -66,6 +70,80 @@ static void viewItemTextLayout(QTextLayout& textLayout, int lineWidth, qreal& he
     }
     textLayout.endLayout();
 }
+
+#ifdef Q_OS_MACOS
+namespace {
+// The built-in icons have a margin of their own, other images are inset to end up at the same size.
+constexpr int ICON_BOX = 48;
+constexpr int ICON_INSET = 4;
+constexpr int TEXT_TOP = 56;
+constexpr int TEXT_MARGIN = 5;
+constexpr int TEXT_BOTTOM = 8;
+
+QTextOption labelOption()
+{
+    QTextOption option;
+    option.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
+    option.setAlignment(Qt::AlignHCenter);
+    return option;
+}
+
+void layOutLabel(QTextLayout& layout, const QStyleOptionViewItem& option, int cellWidth, qreal& height, qreal& width)
+{
+    layout.setTextOption(labelOption());
+    layout.setFont(option.font);
+    layout.setText(option.text);
+    viewItemTextLayout(layout, cellWidth - 2 * TEXT_MARGIN, height, width);
+}
+
+const BaseInstance* instanceAt(const QModelIndex& index)
+{
+    return static_cast<const BaseInstance*>(index.data(InstanceList::InstancePointerRole).value<void*>());
+}
+
+void paintInstance(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index)
+{
+    const auto* instance = instanceAt(index);
+    const auto* icon = instance ? APPLICATION->icons()->icon(instance->iconKey()) : nullptr;
+    const bool builtin = !icon || icon->isBuiltIn();
+
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setRenderHint(QPainter::SmoothPixmapTransform);
+
+    QRect iconRect(option.rect.x() + (option.rect.width() - ICON_BOX) / 2, option.rect.y(), ICON_BOX, ICON_BOX);
+    if (!builtin) {
+        iconRect.adjust(ICON_INSET, ICON_INSET, -ICON_INSET, -ICON_INSET);
+    }
+    option.icon.paint(painter, iconRect);
+
+    qreal height = 0, width = 0;
+    QTextLayout layout;
+    layOutLabel(layout, option, option.rect.width(), height, width);
+    const QPointF textPosition(option.rect.x() + TEXT_MARGIN, option.rect.y() + TEXT_TOP);
+
+    const bool selected = option.state & QStyle::State_Selected;
+    if (selected) {
+        QRectF label(0, 0, qMin(width + 14, qreal(option.rect.width())), height + 7);
+        label.moveCenter(QPointF(option.rect.x() + option.rect.width() / 2.0, textPosition.y() + height / 2));
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(option.palette.color(QPalette::Active, QPalette::Highlight));
+        painter->drawRoundedRect(label, 4, 4);
+    }
+    painter->setPen(option.palette.color(QPalette::Active, selected ? QPalette::HighlightedText : QPalette::Text));
+    for (int line = 0; line < layout.lineCount(); line++) {
+        layout.lineAt(line).draw(painter, textPosition);
+    }
+}
+
+QString badgeFor(const BaseInstance* instance)
+{
+    if (instance->isRunning()) {
+        return "status-running";
+    }
+    return instance->hasCrashed() || instance->hasVersionBroken() ? "status-bad" : QString();
+}
+}  // namespace
+#endif
 
 ListViewDelegate::ListViewDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
 
@@ -135,6 +213,21 @@ void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& opti
     QStyleOptionViewItem opt = option;
     initStyleOption(&opt, index);
     painter->save();
+#ifdef Q_OS_MACOS
+    opt.text = index.data().toString();
+    paintInstance(painter, opt, index);
+    if (const auto* item = instanceAt(index)) {
+        if (const auto badge = badgeFor(item); !badge.isEmpty()) {
+            const QRect badgeRect(opt.rect.center().x() + 10, opt.rect.y() + ICON_BOX - 20, 20, 20);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(opt.palette.color(QPalette::Window));
+            painter->drawEllipse(QRectF(badgeRect).adjusted(-1.5, -1.5, 1.5, 1.5));
+            QIcon::fromTheme(badge).paint(painter, badgeRect);
+        }
+    }
+    painter->restore();
+    return;
+#endif
     painter->setClipRect(opt.rect);
 
     opt.features |= QStyleOptionViewItem::WrapText;
@@ -215,6 +308,13 @@ QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem& option, const QMode
 {
     QStyleOptionViewItem opt = option;
     initStyleOption(&opt, index);
+#ifdef Q_OS_MACOS
+    opt.text = index.data().toString();
+    QTextLayout layout;
+    qreal textHeight = 0, textWidth = 0;
+    layOutLabel(layout, opt, 100, textHeight, textWidth);
+    return { 100, TEXT_TOP + qCeil(textHeight) + TEXT_BOTTOM };
+#endif
     opt.features |= QStyleOptionViewItem::WrapText;
     opt.text = index.data().toString();
     opt.textElideMode = Qt::ElideRight;

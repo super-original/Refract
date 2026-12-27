@@ -143,6 +143,59 @@ VisualGroup::HitResults VisualGroup::hitScan(const QPoint& pos) const
     return results;
 }
 
+#ifdef Q_OS_MACOS
+void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& option) const
+{
+    constexpr int arrowCenter = 6, textLeft = 22, lineSpacing = 9, iconSize = 18;
+    const qreal centerY = option.rect.top() + 14.5;
+    const auto& title = text.isEmpty() ? QObject::tr("Ungrouped") : text;
+
+    QColor color = option.palette.color(QPalette::Active, QPalette::Text);
+    color.setAlphaF(0.55F);
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+
+    painter->setPen(QPen(color, 1.75, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter->translate(option.rect.left() + arrowCenter, centerY);
+    if (collapsed) {
+        painter->rotate(-90);
+    }
+    painter->drawPolyline(QPolygonF({ { -4.75, -2.25 }, { 0, 2.5 }, { 4.75, -2.25 } }));
+    painter->resetTransform();
+
+    qreal x = option.rect.left() + textLeft;
+    if (const auto& iconKey = APPLICATION->instances()->getGroupIconKey(text); !iconKey.isEmpty()) {
+        APPLICATION->icons()->getIcon(iconKey).paint(painter, QRectF(x, centerY - iconSize / 2.0, iconSize, iconSize).toRect());
+        x += iconSize + 6;
+    }
+
+    const auto font = headerFont();
+    const QFontMetricsF metrics(font);
+    painter->setFont(font);
+    painter->setPen(color);
+    painter->drawText(QPointF(x, centerY + metrics.capHeight() / 2), title);
+    x += metrics.horizontalAdvance(title) + lineSpacing;
+
+    color.setAlphaF(0.25F);
+    if (x < option.rect.right()) {
+        painter->fillRect(QRectF(x, qRound(centerY), option.rect.right() - x, 1), color);
+    }
+    painter->restore();
+}
+
+QFont VisualGroup::headerFont()
+{
+    QFont font(QApplication::font());
+    font.setPointSizeF(14);
+    font.setWeight(QFont::DemiBold);
+    return font;
+}
+
+int VisualGroup::headerHeight()
+{
+    return 30;
+}
+#else
 void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& option) const
 {
     const QString& iconKey = APPLICATION->instances()->getGroupIconKey(text);
@@ -236,11 +289,6 @@ void VisualGroup::drawHeader(QPainter* painter, const QStyleOptionViewItem& opti
     // END: horizontal line
 }
 
-int VisualGroup::totalHeight() const
-{
-    return headerHeight() + contentHeight();
-}
-
 int VisualGroup::headerHeight()
 {
     QFont font(QApplication::font());
@@ -257,6 +305,12 @@ int VisualGroup::headerHeight()
         raw++;
     return std::min(raw, 25);
     */
+}
+#endif
+
+int VisualGroup::totalHeight() const
+{
+    return headerHeight() + contentHeight();
 }
 
 int VisualGroup::contentHeight() const

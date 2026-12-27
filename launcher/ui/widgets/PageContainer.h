@@ -52,6 +52,9 @@ class QListView;
 class QLineEdit;
 class QStackedLayout;
 class QGridLayout;
+#ifdef Q_OS_MACOS
+class GlassSidebar;
+#endif
 
 class PageContainer : public QWidget, public BasePageContainer {
     Q_OBJECT
@@ -92,7 +95,16 @@ class PageContainer : public QWidget, public BasePageContainer {
 
     void changeEvent(QEvent*) override;
 
-    void hidePageList() { m_pageList->hide(); }
+    void hidePageList();
+
+#ifdef Q_OS_MACOS
+    /// The native sidebar that stands in for the page list.
+    GlassSidebar* glass() const { return m_glass; }
+    /// What the window is about, shown below the name of the current page.
+    void setSubtitle(const QString& subtitle);
+    /// Always show this title, for windows that are more than a collection of pages.
+    void setFixedTitle(const QString& title);
+#endif
 
    private:
     void createUI();
@@ -119,4 +131,14 @@ class PageContainer : public QWidget, public BasePageContainer {
     QLabel* m_header;
     QGridLayout* m_layout;
     bool m_saveOnPageChange = false;
+
+#ifdef Q_OS_MACOS
+    void createGlass();
+    void updateGlassPages();
+    void updateGlassTitle();
+
+    GlassSidebar* m_glass = nullptr;
+    QString m_subtitle;
+    QString m_fixedTitle;
+#endif
 };

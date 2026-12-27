@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Refract</title>
+  <defs>
+    <linearGradient id="back" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24533A"/><stop offset="1" stop-color="#071712"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".36"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="232" fill="url(#back)"/>
+  <path fill="#96DB59" d="M0 621.44L212 490V622L0 753.44ZM812 402L1024 270.56V402.56L812 534Z"/>
+  <rect x="215" y="215" width="594" height="594" rx="145" fill="url(#glass)" stroke="#fff" stroke-opacity=".35" stroke-width="6"/>
+  <path fill="#DCFFBE" d="M212 490L812 402V534L212 622Z"/>
+</svg>

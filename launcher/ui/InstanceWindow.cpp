@@ -50,6 +50,12 @@
 
 #include "icons/IconList.h"
 
+#ifdef Q_OS_MACOS
+#include <QAction>
+#include <QMenu>
+#include "ui/macos/GlassShell.h"
+#endif
+
 InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : QMainWindow(parent), m_instance(instance)
 {
     setAttribute(Qt::WA_DeleteOnClose);
@@ -70,9 +76,15 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
         m_container->setParentContainer(this);
         m_container->setSaveOnPageChange(true);
         setCentralWidget(m_container);
+#ifndef Q_OS_MACOS
+        // The sidebar's space is part of the margins there
         setContentsMargins(0, 0, 0, 0);
+#endif
     }
 
+#ifdef Q_OS_MACOS
+    createToolbar();
+#else
     // Add custom buttons to the page container layout.
     {
         auto horizontalLayout = new QHBoxLayout(this);
@@ -122,6 +134,7 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
         connect(m_instance, &BaseInstance::profilerChanged, this, &InstanceWindow::updateButtons);
         connect(APPLICATION, &Application::globalSettingsApplied, this, &InstanceWindow::updateButtons);
     }
+#endif
 
     // restore window state
     {
@@ -160,10 +173,55 @@ void InstanceWindow::on_instanceStatusChanged(BaseInstance::Status, BaseInstance
     }
 }
 
+#ifdef Q_OS_MACOS
+void InstanceWindow::createToolbar()
+{
+    auto addAction = [this](const QString& text, const QString& toolTip) {
+        auto* action = new QAction(text, this);
+        action->setToolTip(toolTip);
+        QWidget::addAction(action);
+        return action;
+    };
+
+    auto* helpAction = addAction(tr("Help"), tr("Help"));
+    connect(helpAction, &QAction::triggered, m_container, &PageContainer::help);
+    m_killAction = addAction(tr("&Kill"), tr("Kill the running instance"));
+    m_killAction->setShortcut(QKeySequence(tr("Ctrl+K")));
+    connect(m_killAction, &QAction::triggered, this, [this] { APPLICATION->kill(m_instance); });
+    m_restartAction = addAction(tr("&Restart"), tr("Restart the running instance"));
+    connect(m_restartAction, &QAction::triggered, this, &InstanceWindow::restartInstance);
+    m_launchAction = addAction(tr("&Launch"), tr("Launch the instance"));
+    m_launchAction->setMenu(new QMenu(this));
+    connect(m_launchAction, &QAction::triggered, this, [this] { APPLICATION->launch(m_instance); });
+    updateButtons();
+
+    auto* glass = m_container->glass();
+    glass->bind("help", helpAction);
+    glass->bind("kill", m_killAction);
+    glass->bind("restart", m_restartAction);
+    glass->bind("launch", m_launchAction);
+    glass->bindMenu("launch", [this] { return m_launchAction->menu(); });
+    glass->setToolbarActions({ "help", "", "kill", "restart", "launch" });
+    m_container->setSubtitle(m_instance->name());
+
+    connect(m_instance, &BaseInstance::profilerChanged, this, &InstanceWindow::updateButtons);
+    connect(APPLICATION, &Application::globalSettingsApplied, this, &InstanceWindow::updateButtons);
+}
+#endif
+
 void InstanceWindow::updateButtons()
 {
     const bool running = m_instance->isRunning();
 
+#ifdef Q_OS_MACOS
+    m_launchAction->setVisible(!running);
+    m_launchAction->setEnabled(m_instance->canLaunch());
+    m_restartAction->setVisible(running);
+    m_restartAction->setEnabled(running && !m_restartQueued);
+    m_killAction->setEnabled(running);
+    m_launchAction->menu()->clear();
+    m_instance->populateLaunchMenu(m_launchAction->menu());
+#else
     m_launchButton->setVisible(!running);
     m_restartButton->setVisible(running);
 
@@ -178,6 +236,7 @@ void InstanceWindow::updateButtons()
         launchMenu = new QMenu(this);
     m_instance->populateLaunchMenu(launchMenu);
     m_launchButton->setMenu(launchMenu);
+#endif
 }
 
 void InstanceWindow::instanceLaunchTaskChanged(LaunchTask* proc)

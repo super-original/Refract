@@ -1161,6 +1161,15 @@ if (APPLE)
     set(LAUNCHER_SOURCES
         ${LAUNCHER_SOURCES}
         ui/themes/ThemeManager.mm
+        ui/themes/LiquidGlassTheme.h
+        ui/themes/LiquidGlassTheme.cpp
+        ui/macos/GlassBridge.h
+        ui/macos/GlassShell.h
+        ui/macos/GlassShell.mm
+        ui/macos/GlassStyle.h
+        ui/macos/GlassStyle.cpp
+        ui/macos/SkinPortrait.h
+        ui/macos/SkinPortrait.cpp
     )
 endif()
 
@@ -1201,6 +1210,7 @@ qt_add_resources(LAUNCHER_RESOURCES
     resources/breeze_light/breeze_light.qrc
     resources/flat/flat.qrc
     resources/flat_white/flat_white.qrc
+    resources/liquid_glass/liquid_glass.qrc
     resources/documents/documents.qrc
     resources/shaders/shaders.qrc
     "${CMAKE_CURRENT_BINARY_DIR}/../${Launcher_Branding_LogoQRC}"
@@ -1333,6 +1343,9 @@ if(APPLE)
         "-framework Foundation"
         "-framework ApplicationServices"
     )
+    add_subdirectory(ui/macos)
+    target_link_libraries(Launcher_logic GlassShell)
+    set_source_files_properties(ui/macos/GlassShell.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc;-Wno-gnu" SKIP_PRECOMPILE_HEADERS ON)
     if(Launcher_ENABLE_UPDATER)
         target_link_libraries(Launcher_logic ${SPARKLE_FRAMEWORK})
     endif()

@@ -120,11 +120,22 @@ class InstanceView : public QAbstractItemView {
     visibilityFunction m_fVisibility;
 
     // geometry
+#ifdef Q_OS_MACOS
+    // Room for the toolbar and the account button, which float above the list.
+    int m_topMargin = 62;
+    int m_leftMargin = 20;
+    int m_rightMargin = 20;
+    int m_bottomMargin = 132;
+    int m_categoryMargin = 4;
+    int m_spacing = 0;
+#else
+    int m_topMargin = 5;
     int m_leftMargin = 5;
     int m_rightMargin = 5;
     int m_bottomMargin = 5;
     int m_categoryMargin = 5;
     int m_spacing = 5;
+#endif
     int m_itemWidth = 100;
     int m_currentItemsPerRow = -1;
     int m_currentCursorColumn = -1;

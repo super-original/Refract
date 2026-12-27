@@ -27,6 +27,7 @@ compile_commands.json
 # Build dirs
 build
 /build-*
+!/build-macos.sh
 
 # Install dirs
 install

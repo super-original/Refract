@@ -62,6 +62,10 @@ InstanceView::InstanceView(QWidget* parent) : QAbstractItemView(parent)
     setAcceptDrops(true);
     setAutoScroll(true);
     setPaintCat(APPLICATION->settings()->get("TheCat").toBool());
+#ifdef Q_OS_MACOS
+    setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea, false);
+    viewport()->setBackgroundRole(QPalette::Window);
+#endif
     connect(verticalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, viewport(), QOverload<>::of(&QWidget::update));
 }
@@ -139,9 +143,7 @@ void InstanceView::updateScrollbar()
     if (m_groups.isEmpty()) {
         verticalScrollBar()->setRange(0, 0);
     } else {
-        int totalHeight = 0;
-        // top margin
-        totalHeight += m_categoryMargin;
+        int totalHeight = m_topMargin;
         int itemScroll = 0;
         for (auto category : m_groups) {
             category->m_verticalPosition = totalHeight;
@@ -458,6 +460,18 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
 
     if (model()->rowCount() == 0) {
         painter.save();
+#ifdef Q_OS_MACOS
+        auto titleFont = font();
+        titleFont.setPointSize(22);
+        titleFont.setBold(true);
+        const auto middle = viewport()->rect().center().y();
+        painter.setPen(palette().color(QPalette::Text));
+        painter.setFont(titleFont);
+        painter.drawText(QRect(0, middle - 40, viewport()->width(), 36), Qt::AlignCenter, tr("Welcome!"));
+        painter.setPen(palette().color(QPalette::Disabled, QPalette::Text));
+        painter.setFont(font());
+        painter.drawText(QRect(0, middle, viewport()->width(), 24), Qt::AlignCenter, tr("Click \"Add Instance\" to get started."));
+#else
         QString emptyString = tr("Welcome!") + "\n" + tr("Click \"Add Instance\" to get started.");
 
         // calculate the rect for the overlay
@@ -493,6 +507,7 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         painter.setPen(foreground);
         painter.setFont(font);
         painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
+#endif
 
         painter.restore();
         return;
@@ -532,6 +547,21 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         }
         itemDelegate()->paint(&painter, option, index);
     }
+
+#ifdef Q_OS_MACOS
+    // Let instances fade out below the toolbar instead of clashing with it.
+    if (verticalOffset() > 0) {
+        QColor solid = palette().color(viewport()->backgroundRole());
+        QColor transparent = solid;
+        transparent.setAlpha(0);
+        const QRect edge(0, 0, viewport()->width(), m_topMargin + 6);
+        QLinearGradient fade(edge.topLeft(), edge.bottomLeft());
+        fade.setColorAt(0, solid);
+        fade.setColorAt(0.7, solid);
+        fade.setColorAt(1, transparent);
+        painter.fillRect(edge, fade);
+    }
+#endif
 
     /*
      * Drop indicators for manual reordering...
@@ -711,7 +741,7 @@ QRect InstanceView::geometryRect(const QModelIndex& index) const
 
     QRect out;
     out.setTop(cat->verticalPosition() + cat->headerHeight() + 5 + cat->rowTopOf(index));
-    out.setLeft(m_spacing + x * (itemWidth() + m_spacing));
+    out.setLeft(m_leftMargin + x * (itemWidth() + m_spacing));
     out.setSize(itemDelegate()->sizeHint(option, index));
     m_geometryCache.insert(row, new QRect(out));
     return out;

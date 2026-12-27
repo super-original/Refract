@@ -37,6 +37,9 @@
 
 #include <QDialog>
 #include <QLayout>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QScrollArea>
 #include "java/JavaChecker.h"
 #include "translations/TranslationsModel.h"
 #include "ui/pages/BasePage.h"
@@ -49,7 +52,26 @@ class AppearancePage : public AppearanceWidget, public BasePage {
     Q_OBJECT
 
    public:
-    explicit AppearancePage(QWidget* parent = nullptr) : AppearanceWidget(false, parent) { layout()->setContentsMargins(0, 0, 6, 0); }
+    explicit AppearancePage(QWidget* parent = nullptr) : AppearanceWidget(false, parent)
+    {
+        layout()->setContentsMargins(0, 0, 6, 0);
+#ifdef Q_OS_MACOS
+        // Together with the spacing of the native style this gets too tall for small screens
+        auto* contents = new QWidget;
+        layout()->setContentsMargins(0, 0, 16, 0);
+        contents->setLayout(layout());
+        auto* scrollArea = new QScrollArea(this);
+        scrollArea->setWidgetResizable(true);
+        scrollArea->setWidget(contents);
+        // The preview of the icons has the padding of regular buttons otherwise
+        for (auto* button : findChildren<QPushButton*>(QRegularExpression("^icon\\d+$"))) {
+            button->setMinimumWidth(24);
+        }
+        auto* scrollLayout = new QVBoxLayout(this);
+        scrollLayout->setContentsMargins(0, 0, 0, 0);
+        scrollLayout->addWidget(scrollArea);
+#endif
+    }
 
     QString displayName() const override { return tr("Appearance"); }
     QIcon icon() const override { return QIcon::fromTheme("appearance"); }

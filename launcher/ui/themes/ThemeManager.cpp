@@ -33,6 +33,10 @@
 #include "ui/themes/SystemTheme.h"
 
 #include "Application.h"
+#ifdef Q_OS_MACOS
+#include "ui/macos/GlassShell.h"
+#include "ui/themes/LiquidGlassTheme.h"
+#endif
 #include "settings/SettingsObject.h"
 
 ThemeManager::ThemeManager()
@@ -143,6 +147,9 @@ void ThemeManager::initializeWidgets()
 {
     themeDebugLog() << "<> Initializing Widget Themes";
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<SystemTheme>(m_defaultStyle, m_defaultPalette, true));
+#ifdef Q_OS_MACOS
+    themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<LiquidGlassTheme>());
+#endif
     auto darkThemeId = addTheme(std::make_unique<DarkTheme>());
     themeDebugLog() << "Loading Built-in Theme:" << darkThemeId;
     themeDebugLog() << "Loading Built-in Theme:" << addTheme(std::make_unique<BrightTheme>());
@@ -269,6 +276,9 @@ void ThemeManager::setApplicationTheme(const QString& name, bool initial)
         auto& theme = themeIter->second;
         themeDebugLog() << "applying theme" << theme->name();
         theme->apply(initial);
+#ifdef Q_OS_MACOS
+        MacGlass::setAppearanceFor(qApp->palette().window().color(), theme->id() == "system");
+#endif
         setTitlebarColorOfAllWindowsOnMac(qApp->palette().window().color());
 
         m_logColors = theme->logColorScheme();
